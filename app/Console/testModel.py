@@ -2,9 +2,9 @@ from core.console.base_command import BaseCommand
 from app.Models.user import Users
 from config.database import SessionLocal
 
-class TestmodalCommand(BaseCommand):
+class TestModelCommand(BaseCommand):
     def __init__(self):
-        super().__init__("testModal", "Create new user interactively")
+        super().__init__("testModel", "Create new user interactively")
     
     def handle(self, *args):
         db = SessionLocal()

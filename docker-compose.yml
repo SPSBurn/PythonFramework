@@ -1,0 +1,31 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        - DOCKER_REGISTRY=${DOCKER_REGISTRY:-}
+        - PIP_INDEX_URL=${PIP_INDEX_URL:-https://pypi.org/simple/}
+        - PIP_TRUSTED_HOST=${PIP_TRUSTED_HOST:-}
+    image: python-framework-app
+    container_name: python-framework-app
+    volumes:
+      - .:/app
+      - /app/__pycache__
+    networks:
+      - app-network
+    labels:
+      - traefik.enable=true
+      - "traefik.http.routers.python-framework.rule=Host(`python-framework.local`)"
+    command: /app/entrypoint.sh
+    healthcheck:
+      test: ["CMD", "python", "artisan.py", "health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+networks:
+  app-network:
+    name: app-network
+    external: true

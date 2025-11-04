@@ -8,10 +8,17 @@ class CommandRegistry:
         self._load_commands()
     
     def _load_commands(self):
+        # Load user commands
         commands_dir = "app/Console"
         self._scan_directory(commands_dir)
+        
+        # Load core system commands
+        core_commands_dir = "core/commands"
+        self._scan_directory(core_commands_dir)
     
     def _scan_directory(self, directory):
+        if not os.path.exists(directory):
+            return
         for item in os.listdir(directory):
             item_path = os.path.join(directory, item)
             if os.path.isdir(item_path):

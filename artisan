@@ -1,2 +1,4 @@
 #!/bin/bash
-python3 "$(dirname "$0")/artisan.py" "$@"
+# Wrapper для виконання artisan команд через Docker
+# Передає всі аргументи до artisan.py в контейнері
+docker-compose exec app python artisan.py "$@"

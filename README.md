@@ -24,27 +24,108 @@ A Laravel-inspired Python framework with database migrations, console commands, 
    cd PythonFramework
    ```
 
-### Installation
+### Prerequisites
 
-1. Create and activate a virtual environment (recommended):
+This framework uses Docker for development and requires the [dev-stack](https://github.com/SPSBurn/dev-stack) for MySQL and Traefik services.
+
+1. **Clone and start dev-stack:**
    ```bash
-   python -m venv venv
-   source venv/bin/activate  # On Windows: venv\Scripts\activate
+   git clone https://github.com/SPSBurn/dev-stack.git
+   cd dev-stack
+   docker-compose up -d
    ```
 
-2. Install the required dependencies:
+2. **Create database:**
+   ```bash
+   docker exec db_mysql mysql -u root -proot -e "CREATE DATABASE IF NOT EXISTS framework_db;"
+   ```
+
+3. **Verify services are running:**
+   - MySQL: `localhost:3306`
+   - Traefik Dashboard: `http://localhost:8080`
+
+### Installation
+
+#### Docker Development (Recommended)
+
+1. **Start the development environment:**
+   ```bash
+   ./run up
+   ```
+   
+   **What happens automatically:**
+   - Container builds and starts
+   - Waits for MySQL connection
+   - Runs pending migrations
+   - Health checks monitor status
+
+2. **The framework is ready! Access via:**
+   - Local commands: `./run artisan help`
+   - Web interface: `http://python-framework.local`
+   - Health status: `./run artisan health`
+
+#### Local Development (Alternative)
+
+1. **Install dependencies:**
    ```bash
    pip install -r requirements.txt
    ```
 
+2. **Configure local database connection in `.env`**
+
 ## Configuration
+
+### Docker Development
+
+#### Corporate Environment (Nexus)
+
+For corporate environments with Nexus registry, configure `.env` file:
+
+```bash
+# Docker Registry Configuration
+DOCKER_REGISTRY=docker-nexus.company.ua/
+
+# Python Package Index Configuration
+PIP_INDEX_URL=https://nexus.company.ua/repository/pypi-group/simple
+PIP_TRUSTED_HOST=nexus.company.ua
+```
+
+**What each parameter does:**
+- `DOCKER_REGISTRY` - Corporate Docker registry for base images
+- `PIP_INDEX_URL` - Corporate PyPI proxy for Python packages
+- `PIP_TRUSTED_HOST` - Bypass SSL verification for corporate certificates
+
+#### Public Environment
+
+For development without corporate infrastructure, comment out or remove Nexus settings:
+
+```bash
+# DOCKER_REGISTRY=docker-nexus.company.ua/
+# PIP_INDEX_URL=https://nexus.company.ua/repository/pypi-group/simple
+# PIP_TRUSTED_HOST=nexus.company.ua
+```
+
+Framework will automatically fallback to:
+- Docker Hub for base images
+- PyPI.org for Python packages
+
+### Local Development
 
 1. Copy the example environment file:
    ```bash
    cp .env.example .env
    ```
 
-2. Edit the `.env` file with your database credentials and settings:
+2. **Create database first:**
+   ```bash
+   # For dev-stack MySQL
+   docker exec db_mysql mysql -u root -proot -e "CREATE DATABASE IF NOT EXISTS your_database;"
+   
+   # For local MySQL
+   mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS your_database;"
+   ```
+
+3. Edit the `.env` file with your database credentials and settings:
    ```bash
    # ==============================
    # Database Configuration
@@ -54,6 +135,7 @@ A Laravel-inspired Python framework with database migrations, console commands, 
    DB_NAME=your_database
    DB_USER=root
    DB_PASSWORD=your_password
+   USE_SQLITE=false  # Always use MySQL
 
    # ==============================
    # Application Settings
@@ -66,7 +148,7 @@ A Laravel-inspired Python framework with database migrations, console commands, 
    LOG_LEVEL=INFO  # DEBUG, INFO, WARNING, ERROR, CRITICAL
    ```
 
-3. For local development, you can use `.env.local` which will override `.env` values:
+4. For local development, you can use `.env.local` which will override `.env` values:
    ```bash
    cp .env .env.local
    # Edit .env.local with your local settings
@@ -74,47 +156,203 @@ A Laravel-inspired Python framework with database migrations, console commands, 
 
 ## Usage
 
-### Run Migrations
+### Development Helper Script
+
+Use the `./run` script for all Docker operations:
+
 ```bash
-./artisan migrate
+# Start environment
+./run up
+
+# Stop environment  
+./run down
+
+# Build containers
+./run build
+
+# Shell access
+./run shell
+
+# Run artisan commands
+./run artisan migrate
+./run artisan make:migration create_posts_table
+./run artisan make:model users
+
+# View logs
+./run logs
+
+# Show help
+./run help
 ```
 
-### Rollback Last Batch
+### Artisan Commands
+
 ```bash
-./artisan migrate:rollback
+# Run migrations (auto-runs on container start)
+./run artisan migrate
+
+# Check database health
+./run artisan health
+
+# Rollback last batch
+./run artisan migrate:rollback
+
+# Create new migration
+./run artisan make:migration create_posts_table
+
+# Generate model from table
+./run artisan make:model users
+
+# Create console command
+./run artisan make:command send_emails
+
+# Run custom commands
+./run artisan example
+./run artisan user:create john@example.com
+
+# Show help
+./run artisan help
 ```
 
-### Create New Migration
-```bash
-./artisan make:migration create_posts_table
+**Note:** Migrations run automatically when container starts, so manual `migrate` is usually not needed.
+
+## Docker Features
+
+### Automated Setup
+
+The framework includes automated Docker setup with health checks and auto-migrations:
+
+**Features:**
+- 🔍 **Health Checks** - Automatic database connection monitoring
+- 🚀 **Auto-Migrations** - Runs migrations automatically on startup
+- ⏳ **Smart Waiting** - Waits for MySQL to be ready before starting
+- 🔒 **Secure** - No hardcoded passwords in health checks
+
+**Health Check Configuration:**
+```yaml
+healthcheck:
+  test: ["CMD", "python", "artisan.py", "health"]
+  interval: 30s
+  timeout: 10s
+  retries: 3
+  start_period: 40s
 ```
 
-### Generate Model from Table
+**Startup Process:**
+1. Container starts with `entrypoint.sh`
+2. Waits for MySQL using `artisan health` command
+3. Automatically runs pending migrations
+4. Keeps container running
+
+### Registry Configuration
+
+The framework supports flexible Docker registry configuration through environment variables:
+
+1. **Dockerfile Arguments:**
+   ```dockerfile
+   ARG DOCKER_REGISTRY
+   ARG PIP_INDEX_URL=https://pypi.org/simple/
+   ARG PIP_TRUSTED_HOST=
+   FROM ${DOCKER_REGISTRY}python:3.11-slim
+   ```
+
+2. **Docker Compose Build Args:**
+   ```yaml
+   build:
+     args:
+       - DOCKER_REGISTRY=${DOCKER_REGISTRY:-}
+       - PIP_INDEX_URL=${PIP_INDEX_URL:-https://pypi.org/simple/}
+       - PIP_TRUSTED_HOST=${PIP_TRUSTED_HOST:-}
+   ```
+
+3. **Conditional pip Installation:**
+   ```bash
+   # With trusted host (corporate)
+   pip install -i $PIP_INDEX_URL --trusted-host $PIP_TRUSTED_HOST -r requirements.txt
+   
+   # Without trusted host (public)
+   pip install -i $PIP_INDEX_URL -r requirements.txt
+   ```
+
+### Environment Variables Priority
+
+1. `.env.local` (highest priority)
+2. `.env` 
+3. `.env.example`
+4. Default values in Dockerfile
+
+### Switching Between Environments
+
+**Corporate → Public:**
 ```bash
-./artisan make:model users
+# Comment out in .env
+# DOCKER_REGISTRY=docker-nexus.company.ua/
+# PIP_INDEX_URL=https://nexus.company.ua/repository/pypi-group/simple
+# PIP_TRUSTED_HOST=nexus.company.ua
 ```
 
-### Create Console Command
+**Public → Corporate:**
 ```bash
-./artisan make:command send_emails
-./artisan make:command git_status "git:status"
+# Uncomment in .env
+DOCKER_REGISTRY=docker-nexus.company.ua/
+PIP_INDEX_URL=https://nexus.company.ua/repository/pypi-group/simple
+PIP_TRUSTED_HOST=nexus.company.ua
 ```
 
-### Run Custom Commands
+## Development Stack Integration
+
+This framework integrates with [dev-stack](https://github.com/SPSBurn/dev-stack) which provides:
+
+- **MySQL Database** - Shared database service
+- **Traefik Proxy** - Automatic HTTPS and routing
+- **Network** - `app-network` for service communication
+
+### Database Connection
+
+The framework automatically connects to the dev-stack MySQL:
+- **Host:** `db_mysql` (container name)
+- **Port:** `3306`
+- **Database:** `framework_db` (must be created manually)
+- **User/Password:** `root/root`
+
+**Important:** Create the database before running migrations:
 ```bash
-./artisan example
-./artisan git:status
-./artisan user:create john@example.com
+docker exec db_mysql mysql -u root -proot -e "CREATE DATABASE IF NOT EXISTS framework_db;"
 ```
 
-### Show Help
+### Web Access
+
+Traefik automatically routes traffic:
+- **Local URL:** `http://python-framework.local`
+- **Add to `/etc/hosts`:** `127.0.0.1 python-framework.local`
+
+### Direct Docker Commands
+
 ```bash
-./artisan help
+# Manual container management
+docker-compose up -d
+docker-compose down
+docker-compose logs -f app
+docker-compose exec app bash
+
+# Connect to shared MySQL
+docker exec -it dev-stack_db_mysql_1 mysql -u root -proot framework_db
 ```
 
 ## Debugging in PyCharm
 
-To debug your application in PyCharm:
+### Docker Debugging
+
+1. **Settings → Project → Python Interpreter**
+   - Add Interpreter → Docker Compose
+   - Service: `app`
+
+2. **Run Configuration:**
+   - Type: Docker Compose
+   - Service: `app`
+   - Command: `python artisan.py migrate`
+
+### Local Debugging
 
 1. **Create Debug Configuration:**
    - Run → Edit Configurations → "+" → Python
@@ -198,15 +436,18 @@ def down(self):
 ## Project Structure
 
 ```
-PythonProject/
+PythonFramework/
 ├── core/                    # Framework core
+│   ├── commands/           # System commands (health, etc.)
+│   │   ├── __init__.py
+│   │   └── health_command.py
+│   ├── console/            # Console framework
+│   │   ├── base_command.py
+│   │   └── command_registry.py
 │   ├── database/           # Database layer
 │   │   ├── migration_base.py
 │   │   ├── schema_builder.py
 │   │   └── migrate.py
-│   ├── console/            # Console commands
-│   │   ├── base_command.py
-│   │   └── command_registry.py
 │   └── generators/         # Code generators
 │       ├── make_migration.py
 │       ├── make_model.py
@@ -214,11 +455,22 @@ PythonProject/
 ├── config/
 │   └── database.py         # Database configuration
 ├── app/
-│   ├── Console/           # Console commands
-│   └── Models/            # SQLAlchemy models
+│   ├── Console/           # User commands
+│   │   ├── example_command.py
+│   │   └── testModel.py
+│   ├── Models/            # SQLAlchemy models
+│   │   └── user.py
+│   └── Services/          # Service layer
 ├── database/
 │   └── migrations/        # Migration files
 ├── logs/                  # Log files
-├── artisan.py            # Command handler
-└── .env                  # Environment config
+├── docker-compose.yml    # Docker configuration
+├── Dockerfile           # Container definition
+├── entrypoint.sh        # Container startup script
+├── run                  # Development helper script
+├── artisan             # Artisan shortcut
+├── artisan.py          # Command handler
+├── .env                # Environment config
+├── .env.example        # Environment template
+└── requirements.txt    # Python dependencies
 ```
